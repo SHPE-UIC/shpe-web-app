@@ -377,7 +377,8 @@ membership and event totals, cumulative check-ins and points, participation
 rate, and attendance per event with a drill-down to who came.
 
 **Recent activity** is the audit trail: every create, edit, and delete of an
-event or announcement, plus every level change, recorded with who did it and —
+event or announcement, plus every level change and every check-in an officer
+adds or removes, recorded with who did it and —
 for an edit — exactly which fields they touched. The actor's email and the
 thing's name are snapshotted into each row, so an entry still reads after either
 is deleted. A failed audit write never fails the operation it describes.

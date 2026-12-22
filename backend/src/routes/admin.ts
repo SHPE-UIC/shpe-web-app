@@ -1,20 +1,19 @@
 import { and, asc, desc, eq, lt, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { avatarUrlFor } from '../avatars/storage';
+import { checkinWindow, describeClosedWindow } from '../checkin/window';
 import { db } from '../db';
 import { recordAudit } from '../audit';
+import { isUniqueViolation } from '../db/errors';
 import { auditLog, checkIns, events, rsvps, users } from '../db/schema';
+import { env } from '../env';
 import { requireAuth, requireBoard, requireTop8 } from '../middleware/auth';
 import { badRequest, conflict, forbidden, notFoundError } from '../middleware/errors';
 import { ROLE, isRole, roleLabel } from '../roles';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { isUuid, uuidParam } from './params';
 
 function routeId(req: { params: Record<string, string | string[]> }): string {
-  const raw = req.params.id;
-  const id = Array.isArray(raw) ? (raw[0] ?? '') : raw ?? '';
-  if (!UUID.test(id)) throw notFoundError('Not found', 'not_found');
-  return id;
+  return uuidParam(req, 'id', 'Not found', 'not_found');
 }
 
 export const adminRoutes = Router();
@@ -209,6 +208,105 @@ adminRoutes.get('/events/:id/attendance', async (req, res) => {
       rsvpAt: row.rsvpAt.toISOString(),
     })),
   });
+});
+
+/**
+ * The event and member an attendance correction is about.
+ *
+ * Attendance decides points and benefits, so an officer's own is refused before
+ * anything is looked up. Both ids must already be lower case for that to hold.
+ */
+async function correctionTarget(officerId: string, eventId: string, userId: string) {
+  if (userId === officerId) {
+    throw forbidden(
+      'You cannot change your own attendance. Ask another officer to do it.',
+      'cannot_change_own_attendance',
+    );
+  }
+
+  const [event] = await db.select().from(events).where(eq(events.id, eventId)).limit(1);
+  if (!event) throw notFoundError('That event does not exist', 'event_not_found');
+
+  const [member] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  if (!member) throw notFoundError('That member does not exist', 'member_not_found');
+
+  return { event, member, label: `check-in for ${member.name} at ${event.name}` };
+}
+
+/** Add a check-in a member missed, for instance because their phone was dead. */
+adminRoutes.post('/events/:id/attendance', async (req, res) => {
+  const eventId = routeId(req);
+  const userId = (req.body as { userId?: unknown } | null)?.userId;
+  if (!isUuid(userId)) throw badRequest('Choose a member to check in', 'user_id_invalid');
+
+  const { event, member, label } = await correctionTarget(
+    req.currentUser!.id,
+    eventId,
+    userId.toLowerCase(),
+  );
+
+  // No closing time, unlike a scan: a correction usually comes after the event.
+  const window = checkinWindow(event, new Date(), env.checkinEarlyMinutes);
+  if (!window.open && window.reason === 'too_early') {
+    throw badRequest(describeClosedWindow(window), 'checkin_too_early');
+  }
+
+  let created;
+  try {
+    [created] = await db
+      .insert(checkIns)
+      .values({ userId: member.id, eventId: event.id, points: event.points })
+      .returning();
+  } catch (err) {
+    // The unique index, not a lookup first, so a scan landing at the same moment cannot slip by.
+    if (isUniqueViolation(err)) {
+      throw conflict(`${member.name} is already checked in to ${event.name}.`, 'already_checked_in');
+    }
+    throw err;
+  }
+
+  await recordAudit({
+    actor: req.currentUser!,
+    action: 'create',
+    entity: 'check_in',
+    entityId: created!.id,
+    entityLabel: label,
+  });
+
+  res.status(201).json({
+    checkIn: {
+      userId: member.id,
+      name: member.name,
+      points: created!.points,
+      checkedInAt: created!.createdAt.toISOString(),
+    },
+  });
+});
+
+/** Remove a wrong check-in. */
+adminRoutes.delete('/events/:id/attendance/:userId', async (req, res) => {
+  const eventId = routeId(req);
+  const userId = uuidParam(req, 'userId', 'That member does not exist', 'member_not_found');
+
+  const { event, member, label } = await correctionTarget(req.currentUser!.id, eventId, userId);
+
+  const [removed] = await db
+    .delete(checkIns)
+    .where(and(eq(checkIns.userId, member.id), eq(checkIns.eventId, event.id)))
+    .returning();
+  if (!removed) {
+    throw notFoundError(`${member.name} is not checked in to ${event.name}.`, 'check_in_not_found');
+  }
+
+  await recordAudit({
+    actor: req.currentUser!,
+    action: 'delete',
+    entity: 'check_in',
+    entityId: removed.id,
+    entityLabel: label,
+  });
+
+  res.status(204).end();
 });
 
 /**

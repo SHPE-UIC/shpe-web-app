@@ -150,6 +150,19 @@ describe('PATCH /api/admin/members/:id/role', () => {
     expect(dbState.updateValues).toHaveLength(0);
   });
 
+  /** Postgres matches a uuid in any case, so the comparison has to as well. */
+  it('refuses to change your own level when the id is in capitals', async () => {
+    const self = { ...TOP8, id: 'abcdef11-1111-4111-8111-111111111111' };
+    dbState.rows = [[self], [self]];
+
+    const res = await setRole(self.id.toUpperCase(), ROLE.MEMBER);
+    const body = (await res.json()) as { error?: { code?: string } };
+
+    expect(res.status).toBe(403);
+    expect(body.error?.code).toBe('cannot_change_own_role');
+    expect(dbState.updateValues).toHaveLength(0);
+  });
+
   /** Nothing short of SQL could undo a chapter with zero Top 8s. */
   it('refuses to demote the last Top 8', async () => {
     dbState.rows.push([TARGET]);

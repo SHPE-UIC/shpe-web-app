@@ -77,7 +77,7 @@ export type ActivityEntry = {
   actorEmail: string;
   action: 'create' | 'update' | 'delete';
   /** 'member' covers a level change — see recordAudit in the API. */
-  entity: 'event' | 'announcement' | 'member';
+  entity: 'event' | 'announcement' | 'member' | 'check_in';
   entityId: string;
   entityLabel: string;
   changedFields: string[];

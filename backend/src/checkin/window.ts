@@ -4,6 +4,7 @@
  * Separate from the route and pure, because the interesting cases are all
  * boundaries and they should be testable without a database or a clock.
  */
+import { DEFAULT_TIME_ZONE } from '../calendar/eventMapping';
 
 export type CheckinWindow =
   | { open: true }
@@ -36,6 +37,8 @@ export function checkinWindow(
 export function describeClosedWindow(window: Extract<CheckinWindow, { open: false }>): string {
   const time = (d: Date) =>
     d.toLocaleString('en-US', {
+      // Without this the server's zone is used, which is UTC on Cloud Run.
+      timeZone: DEFAULT_TIME_ZONE,
       month: 'short',
       day: 'numeric',
       hour: 'numeric',
