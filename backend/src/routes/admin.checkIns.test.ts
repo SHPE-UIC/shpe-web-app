@@ -224,8 +224,9 @@ describe('officer attendance corrections', () => {
     expect(res.status).toBe(204);
     expect(dbState.deleteConditions).toHaveLength(1);
     // Scoped to this member at this event: anything looser deletes other people's attendance.
-    const { params } = new PgDialect().sqlToQuery(dbState.deleteConditions[0] as SQL);
+    const { sql, params } = new PgDialect().sqlToQuery(dbState.deleteConditions[0] as SQL);
     expect(params).toEqual([MEMBER.id, EVENT_ID]);
+    expect(sql).toContain(' and ');
   });
 
   it('reports a check-in that is not there', async () => {

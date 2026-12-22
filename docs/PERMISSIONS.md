@@ -176,7 +176,7 @@ The route builds each entry by naming those four fields, so a column added to
 its query later cannot reach members without someone deciding it should.
 Members with no points do not appear.
 
-**A check-in needs a live event and a fresh code.** Beyond being signed in, the
+**A member's own check-in needs a live event and a fresh code.** Beyond being signed in, the
 scan must carry a token an officer minted in the last 60 seconds, and the event
 must be running (from 30 minutes before it starts until it ends). One check-in
 per member per event, enforced by a unique index.
