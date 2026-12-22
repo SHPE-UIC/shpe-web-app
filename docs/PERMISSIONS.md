@@ -144,10 +144,14 @@ the same `published_at <= now()` comparison rather than needing its own flag.
 **Events have no draft state.** Every event is visible to every signed-in user
 the moment it exists. An officer creating one is publishing it.
 
-**Check-ins are first-person only.** `POST /api/check-ins` always records the
-caller — the user id comes from the session, never from the request body, so
-there is no way to check someone else in. `GET /api/check-ins/me` returns only
-the caller's own rows.
+**A member's own check-in is first-person.** `POST /api/check-ins` always records
+the caller — the user id comes from the session, never from the request body.
+`GET /api/check-ins/me` returns only the caller's own rows.
+
+**Officers can correct attendance, but not their own.** A board member can add a
+check-in someone missed, once the event's check-in has opened, or remove a wrong
+one. Neither works on the officer's own attendance, because it decides points and
+benefits: another officer has to do it. Both are in Recent activity.
 
 **RSVPs are first-person, and private to officers.** `PUT` and `DELETE` on
 `/api/events/:id/rsvp` act on the caller alone — the member comes from the
@@ -239,7 +243,8 @@ its own view and its own entry here.
 
 **Changes above member level are logged.** Every create, edit, and delete of an
 event or announcement writes an `audit_log` row — who, what, which fields, and
-when — as does every change to a member's level. An edit records only the fields
+when — as does every change to a member's level, and every check-in an officer
+adds or removes. An edit records only the fields
 it actually changed, the same per-field precision the calendar override rule
 needs. Board members and the Top 8 read it as Recent activity on the dashboard.
 
@@ -247,7 +252,7 @@ The actor's email and the entity's name are **snapshotted** into the row rather
 than joined at read time, so an entry still makes sense after the officer or the
 thing they changed is gone — which is exactly when a log is worth having.
 
-Not logged, deliberately: member check-ins (already timestamped rows in
+Not logged, deliberately: a member's own check-ins (already timestamped rows in
 `check_ins`), the calendar sync (a machine, whose per-run stats land in
 `sync_state`), and reads of any kind — including opening the roster or an
 event's attendance. Logging

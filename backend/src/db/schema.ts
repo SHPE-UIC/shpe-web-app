@@ -236,7 +236,7 @@ export const announcements = pgTable('announcements', {
 });
 
 /** What kind of thing an audit entry is about. */
-export type AuditEntity = 'event' | 'announcement' | 'member';
+export type AuditEntity = 'event' | 'announcement' | 'member' | 'check_in';
 export type AuditAction = 'create' | 'update' | 'delete';
 
 export const auditLog = pgTable(
