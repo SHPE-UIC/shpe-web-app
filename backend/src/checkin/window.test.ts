@@ -73,4 +73,11 @@ describe('describeClosedWindow', () => {
     expect(window.open).toBe(false);
     if (!window.open) expect(describeClosedWindow(window)).toMatch(/closed at/);
   });
+
+  it('gives times in Chicago, whatever zone the server runs in', () => {
+    const window = at('2026-09-05T22:00:00.000Z');
+    // 22:30 UTC, 5:30 PM in Chicago.
+    if (!window.open) expect(describeClosedWindow(window)).toContain('5:30');
+    expect(window.open).toBe(false);
+  });
 });

@@ -7,14 +7,10 @@ import { auditLog, checkIns, events, rsvps, users } from '../db/schema';
 import { requireAuth, requireBoard, requireTop8 } from '../middleware/auth';
 import { badRequest, conflict, forbidden, notFoundError } from '../middleware/errors';
 import { ROLE, isRole, roleLabel } from '../roles';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { uuidParam } from './params';
 
 function routeId(req: { params: Record<string, string | string[]> }): string {
-  const raw = req.params.id;
-  const id = Array.isArray(raw) ? (raw[0] ?? '') : raw ?? '';
-  if (!UUID.test(id)) throw notFoundError('Not found', 'not_found');
-  return id;
+  return uuidParam(req, 'id', 'Not found', 'not_found');
 }
 
 export const adminRoutes = Router();
