@@ -93,6 +93,8 @@ put the gate back once mail lands.
 | `GET /api/admin/overview` | — | — | ✅ | ✅ |
 | `GET /api/admin/events` | — | — | ✅ | ✅ |
 | `GET /api/admin/events/:id/attendance` (incl. RSVPs) | — | — | ✅ | ✅ |
+| `POST /api/admin/events/:id/attendance` | — | — | ✅ not self | ✅ not self |
+| `DELETE /api/admin/events/:id/attendance/:userId` | — | — | ✅ not self | ✅ not self |
 | `GET /api/admin/members` | — | — | ✅ | ✅ |
 | `GET /api/admin/activity` | — | — | ✅ | ✅ |
 | `GET /api/admin/members/:id/uin` | — | — | — | ✅ |
